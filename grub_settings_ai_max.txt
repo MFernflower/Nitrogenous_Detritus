@@ -1,0 +1,8 @@
+# This is an example GRUB config file for an AMD Ryzen AI MAX+ 395 desktop machine running Kubuntu
+# It on demand allocates up to 96 gigabytes of the 128 gigabyte total system DRAM to the iGPU so that 8 bit quants of things like Qwen 4 can be ran
+GRUB_DEFAULT=0
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_TIMEOUT=0
+GRUB_DISTRIBUTOR='Kubuntu'
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash ttm.pages_limit=25165824 ttm.page_pool_size=25165824" 
+GRUB_DISABLE_OS_PROBER=true
