@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyberdriver Ribcage</title>
+<style>
+  body { margin:0; font-family:system-ui, sans-serif; background:#14161c; color:#e8e8ee; }
+  header { padding:14px 16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#1d2029; border-bottom:1px solid #333; }
+  header strong { letter-spacing:.5px; font-size:.95rem; }
+  header label { display:flex; align-items:center; gap:6px; font-size:.85rem; color:#b8bccb; }
+  button, select, input { font:inherit; border-radius:8px; border:1px solid #444; background:#2a2e3a; color:#fff; padding:8px 10px; }
+  button { cursor:pointer; background:#ffb000; color:#1a1a1a; font-weight:700; border-color:#ffb000; }
+  button.secondary { background:#2a2e3a; color:#fff; border-color:#444; font-weight:500; }
+  main { padding:14px; display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; max-width:1200px; margin:0 auto; }
+  .card { background:#1d2029; border:1px solid #2c303b; border-radius:12px; padding:10px; }
+  canvas { width:100%; image-rendering:pixelated; border-radius:8px; background:#000; display:block; }
+  .meta { display:flex; justify-content:space-between; gap:8px; font-size:.8rem; color:#b8bccb; margin:8px 2px 6px; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Cyberdriver Ribcage</strong>
+  <label>Size
+    <select id="size">
+      <option value="64x104" selected>64×104</option>
+      <option value="96x156">96×156</option>
+      <option value="128x208">128×208</option>
+      <option value="192x312">192×312</option>
+      <option value="256x416">256×416</option>
+    </select>
+  </label>
+  <label><input id="faces" type="checkbox"> Generate faces</label>
+  <button id="go">Generate</button>
+  <button id="dlAll" class="secondary">Download all</button>
+</header>
+<main id="grid"></main>
+<script>
+const grid = document.getElementById('grid');
+
+// Classic retro rainbow
+const RAINBOW_FG = ['#ff2e2e','#ff8a00','#ffe940','#3dff5e','#38e0e0','#3a7bff','#b45bff'];
+// Vivid but muted bases for the stripe noise
+const NOISE_BASES = [[30,14,54],[48,14,44],[18,24,52],[34,20,50],[12,34,44],[46,18,30]];
+const IMAGE_COUNT = 4;
+
+const rand  = (a,b) => a + Math.random() * (b - a);
+const irand = (a,b) => Math.floor(rand(a, b + 1));
+const pick  = arr => arr[irand(0, arr.length - 1)];
+const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
+
+function rndCanvas(w, h){
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = false;
+  return [c, ctx];
+}
+
+// Vertical-bar noise: 7–11 columns of muted color with per-pixel jitter
+function drawStripeNoise(ctx, w, h){
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  const cols = irand(7, 11);
+  const bases = [];
+  for(let i = 0; i < cols; i++) bases.push(pick(NOISE_BASES));
+  for(let y = 0; y < h; y++){
+    for(let x = 0; x < w; x++){
+      const base = bases[Math.min(cols - 1, Math.floor(x / w * cols))];
+      const i = (y * w + x) * 4;
+      d[i]   = clamp(base[0] + irand(-18, 22), 0, 255);
+      d[i+1] = clamp(base[1] + irand(-18, 22), 0, 255);
+      d[i+2] = clamp(base[2] + irand(-18, 22), 0, 255);
+      d[i+3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fillRect(0, 0, w, h);
+}
+
+function drawShapes(ctx, w, h){
+  const n = irand(5, 10);
+  const size = Math.max(w, h);
+
+  // Shuffled type deck: the first four slots are guaranteed to be one
+  // circle, ring, triangle and cross each — so no image can come out
+  // as nothing but bars (which would vanish against the stripe field).
+  const TYPES = ['circle','ring','tri','cross'];
+  const deck = [...TYPES];
+  while(deck.length < n) deck.push(pick(['bar','circle','ring','tri','cross','bar']));
+  for(let i = deck.length - 1; i > 0; i--){
+    const j = irand(0, i);
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+
+  for(let i = 0; i < n; i++){
+    ctx.fillStyle = pick(RAINBOW_FG);
+    ctx.globalAlpha = rand(.75, 1);          // high floor so posterize can't swallow shapes
+    const x = rand(0, w), y = rand(0, h);
+    const s = rand(size * .16, size * .4);
+    const t = deck[i];
+    if(t === 'bar'){
+      const wide = Math.random() < .5;
+      if(wide){
+        ctx.fillRect(x - s/2, y - s*.11, s, s*rand(.16,.24));
+      } else {
+        ctx.fillRect(x - s*.3, y - s/2, s*rand(.45,.75), s);
+      }
+    } else if(t === 'circle'){
+      ctx.beginPath(); ctx.arc(x, y, s*.5, 0, Math.PI*2); ctx.fill();
+    } else if(t === 'tri'){
+      ctx.beginPath(); ctx.moveTo(x, y-s*.5); ctx.lineTo(x-s*.5, y+s*.5); ctx.lineTo(x+s*.5, y+s*.5); ctx.closePath(); ctx.fill();
+    } else if(t === 'ring'){
+      ctx.lineWidth = s*.16;
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.beginPath(); ctx.arc(x, y, s*.38, 0, Math.PI*2); ctx.stroke();
+    } else {
+      const bw = s*.2;
+      ctx.fillRect(x - bw/2, y - s*.5, bw, s);
+      ctx.fillRect(x - s*.5, y - bw/2, s, bw);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawFaces(ctx, w, h){
+  const size = Math.max(w, h);
+
+  // exactly two faces per image
+  const spots = [];
+  for(let i = 0; i < 2; i++){
+    const s = rand(size * .07, size * .13);
+    const margin = s + 2;
+    let x = rand(margin, w - margin);
+    let y = rand(margin, h - margin);
+    // re-roll until the second face clears the first
+    for(let attempt = 0; attempt < 30; attempt++){
+      const clear = spots.every(p =>
+        Math.hypot(x - p.x, y - p.y) > p.s + s + size * .06);
+      if(clear) break;
+      x = rand(margin, w - margin);
+      y = rand(margin, h - margin);
+    }
+    spots.push({ x, y, s });
+  }
+
+  for(const { x, y, s } of spots){
+    // ring color and feature color: always rainbow, always different —
+    // features can never be black-on-black anymore
+    const ink = pick(RAINBOW_FG);
+    const feature = pick(RAINBOW_FG.filter(c => c !== ink));
+    const mouthSeed = rand(0, Math.PI * 2);
+
+    // head — dark disc with a bright ring so it pops off any noise
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#0a0a0a';
+    ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI*2); ctx.fill();
+    ctx.lineWidth = Math.max(1, s * .12);
+    ctx.strokeStyle = ink;
+    ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI*2); ctx.stroke();
+
+    // pixel eyes — size scales with the face so they stay visible
+    // at every resolution
+    ctx.fillStyle = feature;
+    const es = Math.max(2, Math.round(s * .28));
+    const eyeY = Math.round(y - s * .35);
+    ctx.fillRect(Math.round(x - s * .5), eyeY, es, es);
+    ctx.fillRect(Math.round(x + s * .5 - es), eyeY, es, es);
+
+    // wiggly mouth — a continuous stroked path (same Math.cos wiggle)
+    // with line width scaled to the face, instead of 1px dots that
+    // dissolve at higher resolutions
+    const mw = s * 1.3;
+    const steps = 32;
+    ctx.strokeStyle = feature;
+    ctx.lineWidth = Math.max(1, Math.round(s * .1));
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for(let k = 0; k <= steps; k++){
+      const mx = x - mw/2 + (k / steps) * mw;
+      const my = y + s*.35 + Math.cos(k * .9 + mouthSeed) * s * .15;
+      if(k === 0) ctx.moveTo(mx, my);
+      else ctx.lineTo(mx, my);
+    }
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
+  ctx.globalAlpha = 1;
+}
+
+function posterize(ctx, w, h, levels){
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const step = 255 / levels;
+  for(let i = 0; i < d.length; i += 4){
+    d[i]   = Math.round(d[i]/step)*step;
+    d[i+1] = Math.round(d[i+1]/step)*step;
+    d[i+2] = Math.round(d[i+2]/step)*step;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+const encodeJpeg = (canvas, quality) => new Promise(res => canvas.toBlob(res, 'image/jpeg', quality));
+
+async function makeJpeg(w, h, opts){
+  const [c, ctx] = rndCanvas(w, h);
+  drawStripeNoise(ctx, w, h);
+  drawShapes(ctx, w, h);
+  if(opts.facesOn) drawFaces(ctx, w, h);
+  if(Math.random() < .65) posterize(ctx, w, h, irand(4, 7));
+
+  const blob = await encodeJpeg(c, 0.85);
+  return { c, blob };
+}
+
+function triggerDownload(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function generate(){
+  grid.innerHTML = '';
+  const [w, h] = document.getElementById('size').value.split('x').map(Number);
+  const opts = {
+    facesOn: document.getElementById('faces').checked
+  };
+
+  for(let i = 0; i < IMAGE_COUNT; i++){
+    const { c, blob } = await makeJpeg(w, h, opts);
+    const kb = (blob.size / 1024).toFixed(2);
+
+    const card = document.createElement('div'); card.className = 'card';
+    const preview = document.createElement('canvas');
+    preview.width = c.width; preview.height = c.height;
+    preview.getContext('2d').drawImage(c, 0, 0);
+
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.innerHTML = `<span>${w}×${h}</span><span>${kb} KB</span>`;
+
+    const btn = document.createElement('button');
+    btn.textContent = 'Download JPEG';
+    const fname = `cyberdriver-ribcage-${Date.now()}-${i + 1}.jpg`;
+    btn.onclick = () => triggerDownload(blob, fname);
+
+    card.appendChild(preview); card.appendChild(meta); card.appendChild(btn);
+    grid.appendChild(card);
+    (window.__jobs = window.__jobs || []).push({ blob, name: fname });
+  }
+}
+
+document.getElementById('go').onclick = () => { window.__jobs = []; generate(); };
+document.getElementById('dlAll').onclick = async () => { for(const j of (window.__jobs || [])) triggerDownload(j.blob, j.name); };
+
+generate();
+</script>
+</body>
+</html>
