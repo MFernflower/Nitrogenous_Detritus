@@ -1,5 +1,5 @@
-# This is an example GRUB config file for an AMD Ryzen AI MAX+ 395 desktop machine running Kubuntu
-# It on demand allocates up to 96 gigabytes of the 128 gigabyte total system DRAM to the iGPU so that 8 bit quants of things like Qwen 4 can be ran
+# This is an example GRUB config file for an AMD Ryzen AI MAX+ desktop machine running Kubuntu with 128 total gigabytes of unified RAM 
+# It as needed allocates up to 96 gigabytes of the 128 gigabyte total system DRAM to the iGPU so Unsloth can run 8 bit quants 
 GRUB_DEFAULT=0
 GRUB_TIMEOUT_STYLE=hidden
 GRUB_TIMEOUT=0
